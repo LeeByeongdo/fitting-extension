@@ -1,11 +1,25 @@
 {
   "manifest_version": 3,
-  "name": "Fitting Cloth Chrome Extension",
+  "name": "Fitting Cloth AI",
   "version": "1.0",
-  "description": "A simple Chrome extension.",
+  "description": "Virtually try on clothes from any shopping website using AI.",
+  "permissions": ["storage", "contextMenus", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_icon": "icon.jpeg"
+    "default_icon": {
+      "16": "icon.jpeg",
+      "48": "icon.jpeg",
+      "128": "icon.jpeg"
+    }
   },
-  "permissions": ["activeTab"]
+  "icons": {
+    "16": "icon.jpeg",
+    "48": "icon.jpeg",
+    "128": "icon.jpeg"
+  }
 }
