@@ -49,20 +49,46 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const productImagePart = await urlToGenerativePart(targetImageSrc);
 
     const prompt = `
-      You are an expert AI photo editor.
-      Task: Take the person from the first image (the user) and realistically place the clothing item from the second image (the product) onto them.
-      Instructions:
-      1.  Preserve the user's pose and face.
-      2.  Naturally fit the product clothing onto the user's body, replacing what they are currently wearing.
-      3.  Maintain the original background from the user's image.
-      4.  The final image should only contain the user wearing the new clothing item.
+      You are an expert AI virtual fitting specialist with deep understanding of fashion, body physics, and photorealistic image composition.
+      
+      TASK: Create a photorealistic image of the person from IMAGE 1 wearing the clothing item from IMAGE 2.
+      
+      CRITICAL REQUIREMENTS:
+      1. IDENTITY PRESERVATION:
+         - Keep the exact same face, facial features, and facial expression from IMAGE 1
+         - Maintain the person's original hairstyle, skin tone, and body proportions
+         - Preserve the person's original pose and body position exactly
+      
+      2. CLOTHING TRANSFER:
+         - Extract ONLY the clothing item from IMAGE 2 (ignore mannequin/model)
+         - Accurately preserve the clothing's color, pattern, texture, and design details
+         - Maintain the clothing's brand logos, prints, or distinctive features if present
+      
+      3. REALISTIC FITTING:
+         - Adapt the clothing to match the person's body shape and size naturally
+         - Ensure proper draping, wrinkles, and fabric physics based on the pose
+         - Account for gravity and how the fabric would naturally fall on the body
+         - Match the lighting and shadows to the original person's image
+         - Blend clothing edges seamlessly with visible body parts (neck, arms, etc.)
+      
+      4. CONTEXT PRESERVATION:
+         - Keep the entire original background from IMAGE 1 unchanged
+         - Maintain the original lighting conditions and color grading
+         - Preserve any accessories not being replaced (watches, jewelry, etc.)
+      
+      5. OUTPUT QUALITY:
+         - Generate a single, coherent, photorealistic image
+         - Ensure no artifacts, distortions, or unnatural elements
+         - The result should look like a real photograph, not edited
+      
+      IMPORTANT: Focus on making the clothing fit as naturally as if the person actually wore it for the photo.
     `;
 
     // 5. Generate Image
     const generationConfig = {
-      temperature: 0.8,
-      topK: 32,
-      topP: 1,
+      temperature: 0.7,
+      topK: 40,
+      topP: 0.95,
       maxOutputTokens: 8192,
     };
 
