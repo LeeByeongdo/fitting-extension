@@ -116,8 +116,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       contents: [
         { parts: [{ text: prompt }, userImagePart, productImagePart] },
       ],
-      generationConfig,
-      safetySettings,
+      config: {
+        generationConfig,
+        // safetySettings,
+      },
     });
 
     if (result.candidates && result.candidates.length > 0) {
