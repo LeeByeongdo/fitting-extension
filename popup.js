@@ -9,6 +9,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const imagePreview = document.getElementById("imagePreview");
   const saveButton = document.getElementById("saveButton");
   const status = document.getElementById("status");
+  const historyToggle = document.getElementById('historyToggle');
+  const historyStatus = document.getElementById('historyStatus');
   
   // History Elements
   const historyGrid = document.getElementById('historyGrid');
@@ -47,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Settings Tab Functions
   // Load saved data from storage
-  chrome.storage.local.get(["apiKey", "userImage"], (result) => {
+  chrome.storage.local.get(["apiKey", "userImage", "historyEnabled"], (result) => {
     if (result.apiKey) {
       apiKeyInput.value = result.apiKey;
     }
@@ -55,7 +57,23 @@ document.addEventListener("DOMContentLoaded", () => {
       imagePreview.src = result.userImage;
       imagePreview.style.display = "block";
     }
+    // Load history toggle state (default: false)
+    const isEnabled = result.historyEnabled === true;
+    historyToggle.checked = isEnabled;
+    updateHistoryToggleUI(isEnabled);
   });
+
+  // Handle history toggle change
+  historyToggle.addEventListener('change', () => {
+    const isEnabled = historyToggle.checked;
+    updateHistoryToggleUI(isEnabled);
+  });
+
+  // Update history toggle UI
+  function updateHistoryToggleUI(isEnabled) {
+    historyStatus.textContent = isEnabled ? '활성' : '비활성';
+    historyStatus.style.color = isEnabled ? '#4caf50' : '#999';
+  }
 
   // Preview image before upload
   userImageInput.addEventListener("change", () => {
@@ -74,12 +92,16 @@ document.addEventListener("DOMContentLoaded", () => {
   saveButton.addEventListener("click", () => {
     const apiKey = apiKeyInput.value;
     const file = userImageInput.files[0];
+    const historyEnabled = historyToggle.checked;
 
     const dataToSave = {};
 
     if (apiKey) {
       dataToSave.apiKey = apiKey;
     }
+
+    // Always save history toggle state
+    dataToSave.historyEnabled = historyEnabled;
 
     if (file) {
       const reader = new FileReader();
@@ -88,8 +110,8 @@ document.addEventListener("DOMContentLoaded", () => {
         saveToStorage(dataToSave);
       };
       reader.readAsDataURL(file);
-    } else if (apiKey) {
-      // Only save API key if no new file is selected
+    } else if (apiKey || dataToSave.historyEnabled !== undefined) {
+      // Save if there's API key or history toggle changed
       saveToStorage(dataToSave);
     } else {
       status.textContent = "저장할 내용이 없습니다.";
@@ -110,8 +132,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // History Tab Functions
   function loadHistory() {
-    chrome.storage.local.get(['fittingHistory'], (result) => {
+    chrome.storage.local.get(['fittingHistory', 'historyEnabled'], (result) => {
       const history = result.fittingHistory || [];
+      const historyEnabled = result.historyEnabled === true;
+      
+      // Update history info text based on toggle state
+      const historyInfoText = document.getElementById('historyInfoText');
+      if (!historyEnabled) {
+        historyInfoText.innerHTML = '<span style="color: #ff9800;">⚠️ 히스토리 저장이 비활성화되어 있습니다</span>';
+      } else {
+        historyInfoText.textContent = '최근 20개의 피팅 결과가 저장됩니다';
+      }
       
       // Get storage quota info
       chrome.storage.local.getBytesInUse(null, (bytesInUse) => {
@@ -146,10 +177,15 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       
       if (history.length === 0) {
+        const emptyMessage = historyEnabled 
+          ? `<p>아직 생성된 피팅 이미지가 없습니다</p>
+             <p class="empty-hint">웹사이트에서 옷 이미지를 우클릭하고 "AI로 입어보기"를 선택하세요</p>`
+          : `<p>히스토리 저장이 비활성화되어 있습니다</p>
+             <p class="empty-hint">설정 탭에서 히스토리 저장을 활성화하세요</p>`;
+        
         historyGrid.innerHTML = `
           <div class="empty-state">
-            <p>아직 생성된 피팅 이미지가 없습니다</p>
-            <p class="empty-hint">웹사이트에서 옷 이미지를 우클릭하고 "AI로 입어보기"를 선택하세요</p>
+            ${emptyMessage}
           </div>
         `;
       } else {

@@ -190,15 +190,21 @@ document.addEventListener('DOMContentLoaded', async () => {
                 currentResultImage = response.resultImage;
                 showResult(response.resultImage);
                 
-                // Save to history
-                await saveToHistory({
-                    clothImage: clothImageUrl,
-                    userImage: userImageData,
-                    resultImage: response.resultImage,
-                    timestamp: Date.now()
-                });
+                // Check if history is enabled before saving
+                const { historyEnabled } = await chrome.storage.local.get(['historyEnabled']);
                 
-                statusMessage.textContent = '생성 완료!';
+                if (historyEnabled === true) {
+                    // Save to history only if enabled
+                    await saveToHistory({
+                        clothImage: clothImageUrl,
+                        userImage: userImageData,
+                        resultImage: response.resultImage,
+                        timestamp: Date.now()
+                    });
+                    statusMessage.textContent = '생성 완료! (히스토리에 저장됨)';
+                } else {
+                    statusMessage.textContent = '생성 완료!';
+                }
             } else {
                 throw new Error(response.error || '이미지 생성에 실패했습니다.');
             }
