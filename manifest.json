@@ -21,5 +21,11 @@
     "16": "icon.jpeg",
     "48": "icon.jpeg",
     "128": "icon.jpeg"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["fitting-preview.html", "fitting-preview.css", "fitting-preview.js"],
+      "matches": ["<all_urls>"]
+    }
+  ]
 }

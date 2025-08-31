@@ -19,34 +19,39 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     return;
   }
 
-  const { apiKey, userImage } = await chrome.storage.local.get([
-    "apiKey",
-    "userImage",
-  ]);
-
-  if (!apiKey) {
-    console.error("Gemini API Key not found.");
-    // Optional: Notify user to set the API key in the popup
-    return;
-  }
-  if (!userImage) {
-    console.error("User image not found.");
-    // Optional: Notify user to upload an image in the popup
-    return;
-  }
-
   const targetImageSrc = info.srcUrl;
+  
+  // Open fitting preview in a new tab
+  const previewUrl = chrome.runtime.getURL('fitting-preview.html') + `?imageUrl=${encodeURIComponent(targetImageSrc)}`;
+  chrome.tabs.create({ url: previewUrl });
+});
 
-  // Show a temporary "loading" state on the image
-  await injectScript(tab.id, showLoadingState, [targetImageSrc]);
+// 3. Listen for messages from fitting-preview.js
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (request.action === 'generateFitting') {
+    handleFittingGeneration(request.clothImageUrl, request.userImageData)
+      .then(result => sendResponse(result))
+      .catch(error => sendResponse({ success: false, error: error.message }));
+    return true; // Will respond asynchronously
+  }
+});
 
+// 4. Handle fitting image generation
+async function handleFittingGeneration(clothImageUrl, userImageData) {
   try {
-    // 3. Initialize Model
+    // Get API key from storage
+    const { apiKey } = await chrome.storage.local.get(['apiKey']);
+    
+    if (!apiKey) {
+      throw new Error('Gemini API 키가 설정되지 않았습니다. 확장 프로그램 설정에서 API 키를 입력해주세요.');
+    }
+
+    // Initialize Model
     const genAI = new GoogleGenAI({ apiKey });
 
-    // 4. Prepare Images and Prompt
-    const userImagePart = dataUrlToGenerativePart(userImage);
-    const productImagePart = await urlToGenerativePart(targetImageSrc);
+    // Prepare Images and Prompt
+    const userImagePart = dataUrlToGenerativePart(userImageData);
+    const productImagePart = await urlToGenerativePart(clothImageUrl);
 
     const prompt = `
       You are an expert AI virtual fitting specialist with deep understanding of fashion, body physics, and photorealistic image composition.
@@ -84,32 +89,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       IMPORTANT: Focus on making the clothing fit as naturally as if the person actually wore it for the photo.
     `;
 
-    // 5. Generate Image
+    // Generate Image
     const generationConfig = {
       temperature: 0.7,
       topK: 40,
       topP: 0.95,
       maxOutputTokens: 8192,
     };
-
-    const safetySettings = [
-      {
-        category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-      },
-      {
-        category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-      },
-      {
-        category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-      },
-      {
-        category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-        threshold: HarmBlockThreshold.BLOCK_NONE,
-      },
-    ];
 
     const result = await genAI.models.generateContent({
       model: "gemini-2.5-flash-image-preview",
@@ -118,7 +104,6 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       ],
       config: {
         generationConfig,
-        // safetySettings,
       },
     });
 
@@ -130,35 +115,22 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         const base64Data = imagePart.inlineData.data;
         const mimeType = imagePart.inlineData.mimeType;
         const generatedImageSrc = `data:${mimeType};base64,${base64Data}`;
-
-        // 6. Replace Image on Page
-        await injectScript(tab.id, replaceImage, [
-          targetImageSrc,
-          generatedImageSrc,
-        ]);
+        
+        return { success: true, resultImage: generatedImageSrc };
       } else {
-        console.error(
-          "No image part found in the response.",
-          candidate.content.parts,
-        );
-        await injectScript(tab.id, removeLoadingState, [targetImageSrc]);
+        throw new Error('생성된 이미지를 찾을 수 없습니다.');
       }
     } else {
-      console.error(
-        "Image generation failed. No candidates in response.",
-        result,
-      );
       if (result.promptFeedback && result.promptFeedback.blockReason) {
-        console.error("Blocked due to:", result.promptFeedback.blockReason);
+        throw new Error(`생성이 차단되었습니다: ${result.promptFeedback.blockReason}`);
       }
-      await injectScript(tab.id, removeLoadingState, [targetImageSrc]);
+      throw new Error('이미지 생성에 실패했습니다.');
     }
   } catch (error) {
-    console.error("AI Image Generation Error:", error);
-    // Remove loading state on error
-    await injectScript(tab.id, removeLoadingState, [targetImageSrc]);
+    console.error('AI Image Generation Error:', error);
+    throw error;
   }
-});
+}
 
 // --- Helper Functions ---
 
@@ -182,41 +154,3 @@ async function urlToGenerativePart(url) {
   });
 }
 
-async function injectScript(tabId, func, args) {
-  return chrome.scripting.executeScript({
-    target: { tabId },
-    func,
-    args,
-  });
-}
-
-// --- In-Page Functions (to be injected) ---
-
-function showLoadingState(src) {
-  const img = Array.from(document.images).find((img) => img.src === src);
-  if (img) {
-    img.style.opacity = "0.5";
-    img.style.filter = "blur(5px)";
-  }
-}
-
-function removeLoadingState(src) {
-  const img = Array.from(document.images).find((img) => img.src === src);
-  if (img) {
-    img.style.opacity = "1";
-    img.style.filter = "none";
-  }
-}
-
-function replaceImage(originalSrc, newSrc) {
-  const img = Array.from(document.images).find(
-    (img) => img.src === originalSrc,
-  );
-  if (img) {
-    img.src = newSrc;
-    img.style.opacity = "1";
-    img.style.filter = "none";
-    // Handle cases where the image is part of a <picture> element or has a srcset
-    if (img.srcset) img.srcset = newSrc;
-  }
-}

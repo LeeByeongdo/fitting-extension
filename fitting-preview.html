@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 가상 피팅</title>
+    <link rel="stylesheet" href="fitting-preview.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI 가상 피팅</h1>
+            <p class="subtitle">선택한 옷을 가상으로 입어보세요</p>
+        </header>
+
+        <div class="preview-section">
+            <div class="image-box">
+                <h3>선택한 옷</h3>
+                <div class="image-container">
+                    <img id="clothImage" src="" alt="선택한 옷">
+                    <div class="placeholder" id="clothPlaceholder">
+                        <span>옷 이미지 로딩 중...</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="arrow">→</div>
+
+            <div class="image-box">
+                <h3>내 사진</h3>
+                <div class="image-container">
+                    <img id="userImage" src="" alt="사용자 이미지">
+                    <div class="placeholder" id="userPlaceholder">
+                        <span>사용자 이미지를 설정해주세요</span>
+                        <button id="openSettings">설정하기</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="action-section">
+            <button id="generateButton" class="primary-button" disabled>
+                <span class="button-text">입어보기</span>
+                <div class="loading-spinner" id="loadingSpinner"></div>
+            </button>
+            <p id="statusMessage" class="status-message"></p>
+        </div>
+
+        <div class="result-section" id="resultSection">
+            <h2>결과</h2>
+            <div class="result-container">
+                <img id="resultImage" src="" alt="생성된 이미지">
+                <div class="result-actions">
+                    <button id="downloadButton" class="secondary-button">다운로드</button>
+                    <button id="newTryButton" class="secondary-button">다시 시도</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="error-section" id="errorSection">
+            <div class="error-message">
+                <span class="error-icon">⚠️</span>
+                <p id="errorMessage"></p>
+                <button id="retryButton" class="secondary-button">다시 시도</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="fitting-preview.js"></script>
+</body>
+</html>

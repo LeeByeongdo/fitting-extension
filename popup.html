@@ -1,31 +1,82 @@
 <!doctype html>
-<html>
+<html lang="ko">
     <head>
-        <title>Fitting Cloth AI Settings</title>
+        <meta charset="UTF-8">
+        <title>Fitting Cloth AI</title>
         <link rel="stylesheet" href="popup.css" />
     </head>
     <body>
         <div class="container">
-            <h1>Settings</h1>
-
-            <div class="form-group">
-                <label for="apiKey">Gemini API Key</label>
-                <input
-                    type="password"
-                    id="apiKey"
-                    placeholder="Enter your API Key"
-                />
+            <h1>Fitting Cloth AI</h1>
+            
+            <div class="tabs">
+                <button class="tab-button active" data-tab="settings">설정</button>
+                <button class="tab-button" data-tab="history">히스토리</button>
             </div>
 
-            <div class="form-group">
-                <label for="userImage">Your Image</label>
-                <input type="file" id="userImage" accept="image/*" />
-                <img id="imagePreview" src="" alt="Image Preview" />
+            <div class="tab-content active" id="settings-tab">
+                <div class="form-group">
+                    <label for="apiKey">Gemini API Key</label>
+                    <input
+                        type="password"
+                        id="apiKey"
+                        placeholder="Enter your API Key"
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="userImage">내 사진</label>
+                    <input type="file" id="userImage" accept="image/*" />
+                    <img id="imagePreview" src="" alt="Image Preview" />
+                </div>
+
+                <button id="saveButton">저장</button>
+                <p id="status"></p>
             </div>
 
-            <button id="saveButton">Save</button>
-            <p id="status"></p>
+            <div class="tab-content" id="history-tab">
+                <div class="history-header">
+                    <p class="history-info">최근 50개의 피팅 결과가 저장됩니다</p>
+                    <button id="clearHistoryButton" class="clear-button">전체 삭제</button>
+                </div>
+                <div id="historyGrid" class="history-grid">
+                    <div class="empty-state">
+                        <p>아직 생성된 피팅 이미지가 없습니다</p>
+                        <p class="empty-hint">웹사이트에서 옷 이미지를 우클릭하고 "AI로 입어보기"를 선택하세요</p>
+                    </div>
+                </div>
+            </div>
         </div>
+
+        <!-- History Detail Modal -->
+        <div id="historyModal" class="modal">
+            <div class="modal-content">
+                <span class="modal-close">&times;</span>
+                <div class="modal-body">
+                    <div class="modal-images">
+                        <div class="modal-image-box">
+                            <h4>선택한 옷</h4>
+                            <img id="modalClothImage" src="" alt="Cloth">
+                        </div>
+                        <div class="modal-arrow">→</div>
+                        <div class="modal-image-box">
+                            <h4>내 사진</h4>
+                            <img id="modalUserImage" src="" alt="User">
+                        </div>
+                        <div class="modal-arrow">→</div>
+                        <div class="modal-image-box">
+                            <h4>결과</h4>
+                            <img id="modalResultImage" src="" alt="Result">
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button id="modalDownload" class="modal-button">다운로드</button>
+                        <button id="modalDelete" class="modal-button delete">삭제</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <script src="popup.js"></script>
     </body>
 </html>
