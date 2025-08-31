@@ -20,6 +20,112 @@ document.addEventListener('DOMContentLoaded', async () => {
     let userImageData = null;
     let currentResultImage = null;
 
+    // Image compression utilities
+    async function compressImage(dataUrl, maxWidth = 800, quality = 0.7) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                let width = img.width;
+                let height = img.height;
+                
+                // Calculate new dimensions maintaining aspect ratio
+                if (width > maxWidth) {
+                    height = (maxWidth / width) * height;
+                    width = maxWidth;
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                
+                // Draw and compress
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                // Convert to compressed format
+                const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+                resolve(compressedDataUrl);
+            };
+            img.onerror = reject;
+            img.src = dataUrl;
+        });
+    }
+
+    // Create thumbnail for history display
+    async function createThumbnail(dataUrl, size = 200) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Create square thumbnail
+                canvas.width = size;
+                canvas.height = size;
+                
+                // Calculate crop dimensions to maintain aspect ratio
+                const aspectRatio = img.width / img.height;
+                let srcX = 0, srcY = 0, srcWidth = img.width, srcHeight = img.height;
+                
+                if (aspectRatio > 1) {
+                    // Landscape - crop sides
+                    srcWidth = img.height;
+                    srcX = (img.width - srcWidth) / 2;
+                } else {
+                    // Portrait - crop top/bottom
+                    srcHeight = img.width;
+                    srcY = (img.height - srcHeight) / 2;
+                }
+                
+                // Draw thumbnail
+                ctx.drawImage(img, srcX, srcY, srcWidth, srcHeight, 0, 0, size, size);
+                
+                // Convert to JPEG for smaller size
+                const thumbnailDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                resolve(thumbnailDataUrl);
+            };
+            img.onerror = reject;
+            img.src = dataUrl;
+        });
+    }
+
+    // Check storage quota
+    async function checkStorageQuota() {
+        return new Promise((resolve) => {
+            chrome.storage.local.getBytesInUse(null, (bytesInUse) => {
+                const maxBytes = 10 * 1024 * 1024; // 10MB
+                const percentUsed = (bytesInUse / maxBytes) * 100;
+                resolve({
+                    bytesInUse,
+                    maxBytes,
+                    percentUsed,
+                    bytesRemaining: maxBytes - bytesInUse
+                });
+            });
+        });
+    }
+
+    // Clean old history items if needed
+    async function cleanOldHistoryIfNeeded() {
+        const quota = await checkStorageQuota();
+        
+        // If over 80% used, clean old items
+        if (quota.percentUsed > 80) {
+            const result = await chrome.storage.local.get(['fittingHistory']);
+            let history = result.fittingHistory || [];
+            
+            // Keep only recent 10 items when cleaning
+            if (history.length > 10) {
+                history = history.slice(0, 10);
+                await chrome.storage.local.set({ fittingHistory: history });
+                console.log('Cleaned old history items to free storage');
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Get cloth image URL from query parameter
     const urlParams = new URLSearchParams(window.location.search);
     clothImageUrl = urlParams.get('imageUrl');
@@ -128,23 +234,79 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Save to history
     async function saveToHistory(item) {
         try {
+            // Check and clean storage if needed
+            await cleanOldHistoryIfNeeded();
+            
+            // Check current storage quota
+            const quotaBefore = await checkStorageQuota();
+            if (quotaBefore.percentUsed > 90) {
+                throw new Error('스토리지 공간이 부족합니다. 히스토리를 정리해주세요.');
+            }
+            
+            // Convert cloth URL to data URL if needed
+            let clothDataUrl = item.clothImage;
+            if (item.clothImage.startsWith('http')) {
+                try {
+                    const response = await fetch(item.clothImage);
+                    const blob = await response.blob();
+                    clothDataUrl = await new Promise((resolve) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(reader.result);
+                        reader.readAsDataURL(blob);
+                    });
+                } catch (err) {
+                    console.warn('Could not fetch cloth image for thumbnail:', err);
+                    clothDataUrl = item.clothImage; // Fallback to original
+                }
+            }
+            
+            // Create thumbnails for all images
+            const clothThumbnail = await createThumbnail(clothDataUrl);
+            const userThumbnail = await createThumbnail(item.userImage);
+            const resultThumbnail = await createThumbnail(item.resultImage);
+            
+            // Compress result image for download (keep medium quality)
+            const compressedResult = await compressImage(item.resultImage, 1200, 0.8);
+            
+            // Prepare history item with thumbnails
+            const historyItem = {
+                id: Date.now().toString(),
+                timestamp: item.timestamp,
+                // Store thumbnails for display
+                clothThumbnail: clothThumbnail,
+                userThumbnail: userThumbnail,
+                resultThumbnail: resultThumbnail,
+                // Store compressed result for download
+                resultImage: compressedResult,
+                // Store original cloth URL if available
+                clothUrl: item.clothImage.startsWith('http') ? item.clothImage : null
+            };
+            
             const result = await chrome.storage.local.get(['fittingHistory']);
             let history = result.fittingHistory || [];
             
-            // Add unique ID
-            item.id = Date.now().toString();
-            
             // Add to beginning of array
-            history.unshift(item);
+            history.unshift(historyItem);
             
-            // Keep only last 50 items
-            if (history.length > 50) {
-                history = history.slice(0, 50);
+            // Keep only last 20 items (reduced from 50)
+            if (history.length > 20) {
+                history = history.slice(0, 20);
             }
             
             await chrome.storage.local.set({ fittingHistory: history });
+            
+            // Check storage after save
+            const quotaAfter = await checkStorageQuota();
+            console.log(`Storage used: ${quotaAfter.percentUsed.toFixed(1)}% (${(quotaAfter.bytesInUse / 1024 / 1024).toFixed(2)}MB / 10MB)`);
+            
         } catch (error) {
             console.error('Failed to save to history:', error);
+            // Show user-friendly error
+            if (error.message.includes('QUOTA_BYTES')) {
+                showError('스토리지 공간이 부족합니다. 설정에서 히스토리를 정리해주세요.');
+            } else {
+                showError('히스토리 저장 중 오류가 발생했습니다: ' + error.message);
+            }
         }
     }
 

@@ -113,6 +113,38 @@ document.addEventListener("DOMContentLoaded", () => {
     chrome.storage.local.get(['fittingHistory'], (result) => {
       const history = result.fittingHistory || [];
       
+      // Get storage quota info
+      chrome.storage.local.getBytesInUse(null, (bytesInUse) => {
+        const maxBytes = 10 * 1024 * 1024; // 10MB
+        const percentUsed = (bytesInUse / maxBytes) * 100;
+        const mbUsed = (bytesInUse / 1024 / 1024).toFixed(2);
+        
+        // Update or create storage info display
+        let storageInfo = document.querySelector('.storage-info');
+        if (!storageInfo) {
+          storageInfo = document.createElement('div');
+          storageInfo.className = 'storage-info';
+          storageInfo.style.cssText = 'padding: 10px; background: #f5f5f5; border-radius: 8px; margin-bottom: 16px; font-size: 14px;';
+          historyGrid.parentElement.insertBefore(storageInfo, historyGrid);
+        }
+        
+        // Set storage bar color based on usage
+        let barColor = '#4CAF50'; // Green
+        if (percentUsed > 80) barColor = '#FF5722'; // Red
+        else if (percentUsed > 60) barColor = '#FF9800'; // Orange
+        
+        storageInfo.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span>스토리지 사용량</span>
+            <span style="font-weight: 500;">${mbUsed}MB / 10MB (${percentUsed.toFixed(1)}%)</span>
+          </div>
+          <div style="width: 100%; height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden;">
+            <div style="width: ${percentUsed}%; height: 100%; background: ${barColor}; transition: width 0.3s;"></div>
+          </div>
+          ${percentUsed > 80 ? '<div style="color: #FF5722; margin-top: 8px; font-size: 12px;">⚠️ 스토리지 공간이 부족합니다. 오래된 항목을 삭제해주세요.</div>' : ''}
+        `;
+      });
+      
       if (history.length === 0) {
         historyGrid.innerHTML = `
           <div class="empty-state">
@@ -136,7 +168,8 @@ document.addEventListener("DOMContentLoaded", () => {
     div.dataset.id = item.id;
     
     const img = document.createElement('img');
-    img.src = item.resultImage;
+    // Use thumbnail for display (backwards compatible)
+    img.src = item.resultThumbnail || item.resultImage;
     img.alt = 'Fitting Result';
     
     const date = document.createElement('div');
@@ -162,8 +195,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function showHistoryDetail(item) {
     currentHistoryItem = item;
-    modalClothImage.src = item.clothImage;
-    modalUserImage.src = item.userImage;
+    // Use thumbnails for modal display (backwards compatible)
+    modalClothImage.src = item.clothThumbnail || item.clothImage || '';
+    modalUserImage.src = item.userThumbnail || item.userImage || '';
+    // Use compressed result image for modal
     modalResultImage.src = item.resultImage;
     modal.classList.add('show');
   }
@@ -172,7 +207,19 @@ document.addEventListener("DOMContentLoaded", () => {
   clearHistoryButton.addEventListener('click', () => {
     if (confirm('모든 히스토리를 삭제하시겠습니까?')) {
       chrome.storage.local.set({ fittingHistory: [] }, () => {
-        loadHistory();
+        if (chrome.runtime.lastError) {
+          console.error('Failed to clear history:', chrome.runtime.lastError);
+          alert('히스토리 삭제 중 오류가 발생했습니다.');
+        } else {
+          // Show success feedback
+          const successMsg = document.createElement('div');
+          successMsg.textContent = '히스토리가 삭제되었습니다.';
+          successMsg.style.cssText = 'position: fixed; top: 20px; right: 20px; background: #4CAF50; color: white; padding: 12px 20px; border-radius: 4px; z-index: 10000;';
+          document.body.appendChild(successMsg);
+          setTimeout(() => successMsg.remove(), 2000);
+          
+          loadHistory();
+        }
       });
     }
   });
@@ -202,12 +249,31 @@ document.addEventListener("DOMContentLoaded", () => {
   modalDelete.addEventListener('click', () => {
     if (currentHistoryItem && confirm('이 항목을 삭제하시겠습니까?')) {
       chrome.storage.local.get(['fittingHistory'], (result) => {
+        if (chrome.runtime.lastError) {
+          console.error('Failed to get history:', chrome.runtime.lastError);
+          alert('히스토리를 불러오는 중 오류가 발생했습니다.');
+          return;
+        }
+        
         let history = result.fittingHistory || [];
         history = history.filter(item => item.id !== currentHistoryItem.id);
+        
         chrome.storage.local.set({ fittingHistory: history }, () => {
-          modal.classList.remove('show');
-          currentHistoryItem = null;
-          loadHistory();
+          if (chrome.runtime.lastError) {
+            console.error('Failed to delete item:', chrome.runtime.lastError);
+            alert('항목 삭제 중 오류가 발생했습니다.');
+          } else {
+            modal.classList.remove('show');
+            currentHistoryItem = null;
+            loadHistory();
+            
+            // Show success feedback
+            const successMsg = document.createElement('div');
+            successMsg.textContent = '항목이 삭제되었습니다.';
+            successMsg.style.cssText = 'position: fixed; top: 20px; right: 20px; background: #4CAF50; color: white; padding: 12px 20px; border-radius: 4px; z-index: 10000;';
+            document.body.appendChild(successMsg);
+            setTimeout(() => successMsg.remove(), 2000);
+          }
         });
       });
     }
