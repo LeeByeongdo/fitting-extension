@@ -9,7 +9,7 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "try-on-cloth",
     title: "AI로 입어보기",
-    contexts: ["image"],
+    contexts: ["all"], // Changed from "image" to "all" to work on any element
   });
 });
 
@@ -19,11 +19,43 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     return;
   }
 
-  const targetImageSrc = info.srcUrl;
-  
-  // Open fitting preview in a new tab
-  const previewUrl = chrome.runtime.getURL('fitting-preview.html') + `?imageUrl=${encodeURIComponent(targetImageSrc)}`;
-  chrome.tabs.create({ url: previewUrl });
+  // If clicked directly on an image, use that
+  if (info.srcUrl) {
+    const previewUrl = chrome.runtime.getURL('fitting-preview.html') + `?imageUrl=${encodeURIComponent(info.srcUrl)}`;
+    chrome.tabs.create({ url: previewUrl });
+    return;
+  }
+
+  // Otherwise, inject content script to detect images
+  try {
+    // Inject the content script if not already injected
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['content-script.js']
+    });
+
+    // Send message to content script to detect image at click position
+    const response = await chrome.tabs.sendMessage(tab.id, {
+      action: 'detectImage',
+      x: info.x || 0,
+      y: info.y || 0
+    });
+
+    if (response && response.imageUrl) {
+      const previewUrl = chrome.runtime.getURL('fitting-preview.html') + `?imageUrl=${encodeURIComponent(response.imageUrl)}`;
+      chrome.tabs.create({ url: previewUrl });
+    } else {
+      // Notify user that no image was found
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          alert('이미지를 찾을 수 없습니다. 상품 이미지를 직접 클릭해 주세요.');
+        }
+      });
+    }
+  } catch (error) {
+    console.error('Error detecting image:', error);
+  }
 });
 
 // 3. Listen for messages from fitting-preview.js

@@ -24,7 +24,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["fitting-preview.html", "fitting-preview.css", "fitting-preview.js"],
+      "resources": ["fitting-preview.html", "fitting-preview.css", "fitting-preview.js", "content-script.js"],
       "matches": ["<all_urls>"]
     }
   ]
