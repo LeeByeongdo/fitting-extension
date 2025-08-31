@@ -66,7 +66,7 @@ async function handleFittingGeneration(clothImageUrl, userImageData) {
       
       2. CLOTHING TRANSFER:
          - Extract ONLY the clothing item from IMAGE 2 (ignore mannequin/model)
-         - Accurately preserve the clothing's color, pattern, texture, and design details
+         - Accurately preserve the clothing's color, pattern, texture, luminosity, and design details
          - Maintain the clothing's brand logos, prints, or distinctive features if present
       
       3. REALISTIC FITTING:
