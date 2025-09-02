@@ -19,6 +19,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     let clothImageUrl = null;
     let userImageData = null;
     let currentResultImage = null;
+    let isOutfitMode = false;
+    let currentOutfit = null;
 
     // Image compression utilities
     async function compressImage(dataUrl, maxWidth = 800, quality = 0.7) {
@@ -126,14 +128,161 @@ document.addEventListener('DOMContentLoaded', async () => {
         return false;
     }
 
-    // Get cloth image URL from query parameter
+    // Get mode and data from query parameters
     const urlParams = new URLSearchParams(window.location.search);
-    clothImageUrl = urlParams.get('imageUrl');
-
-    if (clothImageUrl) {
-        loadClothImage(clothImageUrl);
+    const mode = urlParams.get('mode');
+    
+    if (mode === 'outfit') {
+        // Outfit mode - load multiple items and user image
+        isOutfitMode = true;
+        await loadOutfitMode();
     } else {
-        showError('옷 이미지 URL을 찾을 수 없습니다.');
+        // Single item mode - load user image separately
+        clothImageUrl = urlParams.get('imageUrl');
+        if (clothImageUrl) {
+            loadClothImage(clothImageUrl);
+        } else {
+            showError('옷 이미지 URL을 찾을 수 없습니다.');
+        }
+        // Load user image for single item mode
+        await loadUserImage();
+    }
+
+    // Load outfit for multi-item mode
+    async function loadOutfitMode() {
+        const { currentOutfit: outfit, userImage } = await chrome.storage.local.get(['currentOutfit', 'userImage']);
+        
+        if (!outfit || (!outfit.top && !outfit.bottom && !outfit.shoes && (!outfit.accessories || outfit.accessories.length === 0))) {
+            showError('선택된 아이템이 없습니다.');
+            return;
+        }
+
+        currentOutfit = outfit;
+        
+        // Load user image data for outfit mode
+        if (userImage) {
+            userImageData = userImage;
+        }
+        
+        // Update UI for outfit mode
+        document.querySelector('h1').textContent = 'AI 코디 완성하기';
+        document.querySelector('.subtitle').textContent = '선택한 아이템들을 조합하여 코디를 완성합니다';
+        
+        // Replace single cloth image with outfit grid
+        const previewSection = document.querySelector('.preview-section');
+        previewSection.innerHTML = `
+            <div class="outfit-grid">
+                ${outfit.top ? `
+                    <div class="outfit-item">
+                        <h4>👔 상의</h4>
+                        <img src="${outfit.top}" alt="상의">
+                    </div>
+                ` : ''}
+                ${outfit.bottom ? `
+                    <div class="outfit-item">
+                        <h4>👖 하의</h4>
+                        <img src="${outfit.bottom}" alt="하의">
+                    </div>
+                ` : ''}
+                ${outfit.shoes ? `
+                    <div class="outfit-item">
+                        <h4>👟 신발</h4>
+                        <img src="${outfit.shoes}" alt="신발">
+                    </div>
+                ` : ''}
+                ${outfit.accessories && outfit.accessories.length > 0 ? `
+                    <div class="outfit-item">
+                        <h4>💍 액세서리</h4>
+                        <div class="accessories-preview">
+                            ${outfit.accessories.map(acc => `<img src="${acc}" alt="액세서리">`).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+            </div>
+            <div class="arrow">→</div>
+            <div class="image-box">
+                <h3>내 사진</h3>
+                <div class="image-container">
+                    <img id="userImage" src="" alt="사용자 이미지">
+                    <div class="placeholder" id="userPlaceholder">
+                        <span>사용자 이미지를 설정해주세요</span>
+                        <button id="openSettings">설정하기</button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Add outfit mode styles
+        const style = document.createElement('style');
+        style.textContent = `
+            .outfit-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+                max-width: 400px;
+            }
+            
+            .outfit-item {
+                background: white;
+                border: 1px solid #e5e7eb;
+                border-radius: 8px;
+                padding: 10px;
+            }
+            
+            .outfit-item h4 {
+                margin: 0 0 8px 0;
+                font-size: 14px;
+                color: #374151;
+            }
+            
+            .outfit-item img {
+                width: 100%;
+                height: 120px;
+                object-fit: contain;
+                background: #f9fafb;
+                border-radius: 4px;
+            }
+            
+            .accessories-preview {
+                display: flex;
+                gap: 5px;
+            }
+            
+            .accessories-preview img {
+                flex: 1;
+                height: 120px;
+                object-fit: contain;
+                background: #f9fafb;
+                border-radius: 4px;
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Re-initialize user image element
+        const newUserImage = document.getElementById('userImage');
+        const newUserPlaceholder = document.getElementById('userPlaceholder');
+        const newOpenSettingsButton = document.getElementById('openSettings');
+        
+        if (newOpenSettingsButton) {
+            newOpenSettingsButton.addEventListener('click', () => {
+                chrome.runtime.openOptionsPage();
+            });
+        }
+
+        // Load user image for outfit mode
+        if (userImageData) {
+            newUserImage.src = userImageData;
+            newUserImage.classList.add('loaded');
+            newUserPlaceholder.classList.add('hidden');
+            generateButton.disabled = false;
+            generateButton.textContent = '코디 입어보기';
+            statusMessage.textContent = '준비되었습니다. "코디 입어보기" 버튼을 클릭하세요.';
+        } else {
+            // User image not set
+            newUserPlaceholder.classList.remove('hidden');
+            generateButton.disabled = true;
+            statusMessage.textContent = '사용자 이미지를 설정해주세요.';
+        }
     }
 
     // Load user image from storage
@@ -179,12 +328,23 @@ document.addEventListener('DOMContentLoaded', async () => {
         hideResults();
 
         try {
-            // Send message to background script
-            const response = await chrome.runtime.sendMessage({
-                action: 'generateFitting',
-                clothImageUrl: clothImageUrl,
-                userImageData: userImageData
-            });
+            let response;
+            
+            if (isOutfitMode) {
+                // Generate outfit with multiple items
+                response = await chrome.runtime.sendMessage({
+                    action: 'generateOutfitFitting',
+                    outfit: currentOutfit,
+                    userImageData: userImageData
+                });
+            } else {
+                // Generate single item fitting
+                response = await chrome.runtime.sendMessage({
+                    action: 'generateFitting',
+                    clothImageUrl: clothImageUrl,
+                    userImageData: userImageData
+                });
+            }
 
             if (response.success) {
                 currentResultImage = response.resultImage;
@@ -195,12 +355,23 @@ document.addEventListener('DOMContentLoaded', async () => {
                 
                 if (historyEnabled === true) {
                     // Save to history only if enabled
-                    await saveToHistory({
-                        clothImage: clothImageUrl,
-                        userImage: userImageData,
-                        resultImage: response.resultImage,
-                        timestamp: Date.now()
-                    });
+                    if (isOutfitMode) {
+                        await saveToHistory({
+                            isOutfit: true,
+                            outfit: currentOutfit,
+                            userImage: userImageData,
+                            resultImage: response.resultImage,
+                            timestamp: Date.now()
+                        });
+                    } else {
+                        await saveToHistory({
+                            isOutfit: false,
+                            clothImage: clothImageUrl,
+                            userImage: userImageData,
+                            resultImage: response.resultImage,
+                            timestamp: Date.now()
+                        });
+                    }
                     statusMessage.textContent = '생성 완료! (히스토리에 저장됨)';
                 } else {
                     statusMessage.textContent = '생성 완료!';
@@ -342,13 +513,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         chrome.runtime.openOptionsPage();
     });
 
-    // Initialize
-    await loadUserImage();
-
+    // Initialize - already loaded in mode check above
+    // Only need to listen for storage changes
+    
     // Listen for storage changes (in case user updates their image)
     chrome.storage.onChanged.addListener((changes, namespace) => {
         if (namespace === 'local' && changes.userImage) {
-            loadUserImage();
+            if (isOutfitMode) {
+                // Reload the entire outfit mode if user image changes
+                loadOutfitMode();
+            } else {
+                loadUserImage();
+            }
         }
     });
 });

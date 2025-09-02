@@ -11,6 +11,7 @@
             
             <div class="tabs">
                 <button class="tab-button active" data-tab="settings">설정</button>
+                <button class="tab-button" data-tab="outfit">현재 코디</button>
                 <button class="tab-button" data-tab="history">히스토리</button>
             </div>
 
@@ -44,6 +45,54 @@
 
                 <button id="saveButton">저장</button>
                 <p id="status"></p>
+            </div>
+
+            <div class="tab-content" id="outfit-tab">
+                <div class="outfit-header">
+                    <h3>현재 코디 아이템</h3>
+                    <button id="clearOutfitButton" class="clear-button">전체 초기화</button>
+                </div>
+                
+                <div class="outfit-items">
+                    <div class="outfit-category">
+                        <div class="category-label">👔 상의</div>
+                        <div class="outfit-slot" id="top-slot">
+                            <span class="empty-text">비어있음</span>
+                        </div>
+                    </div>
+                    
+                    <div class="outfit-category">
+                        <div class="category-label">👖 하의</div>
+                        <div class="outfit-slot" id="bottom-slot">
+                            <span class="empty-text">비어있음</span>
+                        </div>
+                    </div>
+                    
+                    <div class="outfit-category">
+                        <div class="category-label">👟 신발</div>
+                        <div class="outfit-slot" id="shoes-slot">
+                            <span class="empty-text">비어있음</span>
+                        </div>
+                    </div>
+                    
+                    <div class="outfit-category">
+                        <div class="category-label">💍 액세서리</div>
+                        <div class="outfit-slot" id="accessories-slot">
+                            <span class="empty-text">비어있음</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="outfit-actions">
+                    <button id="tryOnOutfitButton" class="primary-button" disabled>
+                        코디 입어보기
+                        <span class="item-count">(0/4)</span>
+                    </button>
+                </div>
+                
+                <div class="outfit-help">
+                    <p>쇼핑 사이트에서 아이템을 우클릭하고 카테고리를 선택하여 코디를 만들어보세요</p>
+                </div>
             </div>
 
             <div class="tab-content" id="history-tab">

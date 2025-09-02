@@ -193,6 +193,135 @@ input[type="file"]:focus {
     margin-left: 0;
 }
 
+/* Outfit Tab Styles */
+.outfit-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.outfit-header h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #1f2937;
+}
+
+.outfit-items {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.outfit-category {
+    background: #f9fafb;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.category-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 8px;
+}
+
+.outfit-slot {
+    height: 80px;
+    border: 2px dashed #d1d5db;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+}
+
+.outfit-slot.has-item {
+    border: 2px solid #667eea;
+    padding: 4px;
+}
+
+.outfit-slot img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.outfit-slot .empty-text {
+    font-size: 12px;
+    color: #9ca3af;
+}
+
+.outfit-slot .remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 20px;
+    height: 20px;
+    background: rgba(239, 68, 68, 0.9);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 12px;
+    cursor: pointer;
+    display: none;
+}
+
+.outfit-slot.has-item:hover .remove-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.outfit-actions {
+    margin-bottom: 15px;
+}
+
+.outfit-actions .primary-button {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.outfit-actions .primary-button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.outfit-actions .primary-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.outfit-actions .item-count {
+    font-size: 12px;
+    opacity: 0.9;
+    margin-left: 4px;
+}
+
+.outfit-help {
+    background: #f0f9ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 10px;
+}
+
+.outfit-help p {
+    margin: 0;
+    font-size: 12px;
+    color: #1e40af;
+    text-align: center;
+}
+
 /* History Tab */
 .history-header {
     display: flex;

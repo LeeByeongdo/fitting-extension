@@ -16,6 +16,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const historyGrid = document.getElementById('historyGrid');
   const clearHistoryButton = document.getElementById('clearHistoryButton');
   
+  // Outfit Elements
+  const topSlot = document.getElementById('top-slot');
+  const bottomSlot = document.getElementById('bottom-slot');
+  const shoesSlot = document.getElementById('shoes-slot');
+  const accessoriesSlot = document.getElementById('accessories-slot');
+  const clearOutfitButton = document.getElementById('clearOutfitButton');
+  const tryOnOutfitButton = document.getElementById('tryOnOutfitButton');
+  
   // Modal Elements
   const modal = document.getElementById('historyModal');
   const modalClose = document.querySelector('.modal-close');
@@ -26,6 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const modalDelete = document.getElementById('modalDelete');
   
   let currentHistoryItem = null;
+  let currentOutfit = null;
 
   // Tab Switching
   tabButtons.forEach(button => {
@@ -40,28 +49,35 @@ document.addEventListener("DOMContentLoaded", () => {
       tabContents.forEach(content => content.classList.remove('active'));
       document.getElementById(`${targetTab}-tab`).classList.add('active');
       
-      // Load history when switching to history tab
+      // Load content when switching tabs
       if (targetTab === 'history') {
         loadHistory();
+      } else if (targetTab === 'outfit') {
+        loadOutfit();
       }
     });
   });
 
   // Settings Tab Functions
   // Load saved data from storage
-  chrome.storage.local.get(["apiKey", "userImage", "historyEnabled"], (result) => {
-    if (result.apiKey) {
-      apiKeyInput.value = result.apiKey;
-    }
-    if (result.userImage) {
-      imagePreview.src = result.userImage;
-      imagePreview.style.display = "block";
-    }
-    // Load history toggle state (default: false)
-    const isEnabled = result.historyEnabled === true;
-    historyToggle.checked = isEnabled;
-    updateHistoryToggleUI(isEnabled);
-  });
+  function loadSettings() {
+    chrome.storage.local.get(["apiKey", "userImage", "historyEnabled"], (result) => {
+      if (result.apiKey) {
+        apiKeyInput.value = result.apiKey;
+      }
+      if (result.userImage) {
+        imagePreview.src = result.userImage;
+        imagePreview.style.display = "block";
+      }
+      // Load history toggle state (default: false)
+      const isEnabled = result.historyEnabled === true;
+      historyToggle.checked = isEnabled;
+      updateHistoryToggleUI(isEnabled);
+    });
+  }
+  
+  // Load settings on startup
+  loadSettings();
 
   // Handle history toggle change
   historyToggle.addEventListener('change', () => {
@@ -81,7 +97,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (file) {
       const reader = new FileReader();
       reader.onload = (e) => {
-        imagePreview.src = e.target.result;
+        let dataUrl = e.target.result;
+        // Fix MIME type if it's image/jpg
+        dataUrl = dataUrl.replace('data:image/jpg;', 'data:image/jpeg;');
+        imagePreview.src = dataUrl;
         imagePreview.style.display = "block";
       };
       reader.readAsDataURL(file);
@@ -106,7 +125,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (file) {
       const reader = new FileReader();
       reader.onload = (e) => {
-        dataToSave.userImage = e.target.result;
+        let dataUrl = e.target.result;
+        // Fix MIME type if it's image/jpg
+        dataUrl = dataUrl.replace('data:image/jpg;', 'data:image/jpeg;');
+        dataToSave.userImage = dataUrl;
         saveToStorage(dataToSave);
       };
       reader.readAsDataURL(file);
@@ -127,6 +149,8 @@ document.addEventListener("DOMContentLoaded", () => {
       setTimeout(() => {
         status.textContent = "";
       }, 2000);
+      // Reload settings to ensure UI is in sync
+      loadSettings();
     });
   }
 
@@ -315,8 +339,109 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // Outfit Tab Functions
+  async function loadOutfit() {
+    const { currentOutfit: outfit } = await chrome.storage.local.get(['currentOutfit']);
+    currentOutfit = outfit || { top: null, bottom: null, shoes: null, accessories: [] };
+    
+    // Update slots
+    updateOutfitSlot('top', topSlot, currentOutfit.top);
+    updateOutfitSlot('bottom', bottomSlot, currentOutfit.bottom);
+    updateOutfitSlot('shoes', shoesSlot, currentOutfit.shoes);
+    updateAccessoriesSlot(accessoriesSlot, currentOutfit.accessories);
+    
+    updateTryOnButton();
+  }
+
+  function updateOutfitSlot(category, slotElement, imageUrl) {
+    if (imageUrl) {
+      slotElement.innerHTML = `
+        <img src="${imageUrl}" alt="${category}">
+        <button class="remove-btn" data-category="${category}">×</button>
+      `;
+      slotElement.classList.add('has-item');
+      
+      const removeBtn = slotElement.querySelector('.remove-btn');
+      removeBtn.addEventListener('click', () => removeOutfitItem(category));
+    } else {
+      slotElement.innerHTML = '<span class="empty-text">비어있음</span>';
+      slotElement.classList.remove('has-item');
+    }
+  }
+
+  function updateAccessoriesSlot(slotElement, accessories) {
+    if (accessories && accessories.length > 0) {
+      const imagesHtml = accessories.map((url, index) => `
+        <img src="${url}" alt="accessory" style="width: ${100/accessories.length}%; max-width: 60px;">
+      `).join('');
+      
+      slotElement.innerHTML = `
+        <div style="display: flex; gap: 4px; width: 100%; height: 100%;">
+          ${imagesHtml}
+        </div>
+        <button class="remove-btn" data-category="accessories">×</button>
+      `;
+      slotElement.classList.add('has-item');
+      
+      const removeBtn = slotElement.querySelector('.remove-btn');
+      removeBtn.addEventListener('click', () => removeOutfitItem('accessories'));
+    } else {
+      slotElement.innerHTML = '<span class="empty-text">비어있음</span>';
+      slotElement.classList.remove('has-item');
+    }
+  }
+
+  async function removeOutfitItem(category) {
+    if (category === 'accessories') {
+      currentOutfit.accessories = [];
+    } else {
+      currentOutfit[category] = null;
+    }
+    
+    await chrome.storage.local.set({ currentOutfit });
+    loadOutfit();
+  }
+
+  function updateTryOnButton() {
+    let itemCount = 0;
+    if (currentOutfit.top) itemCount++;
+    if (currentOutfit.bottom) itemCount++;
+    if (currentOutfit.shoes) itemCount++;
+    if (currentOutfit.accessories && currentOutfit.accessories.length > 0) itemCount++;
+    
+    const itemCountSpan = tryOnOutfitButton.querySelector('.item-count');
+    itemCountSpan.textContent = `(${itemCount}/4)`;
+    
+    tryOnOutfitButton.disabled = itemCount === 0;
+  }
+
+  // Clear outfit button
+  clearOutfitButton.addEventListener('click', async () => {
+    if (confirm('모든 코디 아이템을 초기화하시겠습니까?')) {
+      currentOutfit = { top: null, bottom: null, shoes: null, accessories: [] };
+      await chrome.storage.local.set({ currentOutfit });
+      loadOutfit();
+    }
+  });
+
+  // Try on outfit button
+  tryOnOutfitButton.addEventListener('click', async () => {
+    const { userImage } = await chrome.storage.local.get(['userImage']);
+    if (!userImage) {
+      alert('먼저 설정 탭에서 사용자 사진을 등록해주세요.');
+      document.querySelector('[data-tab="settings"]').click();
+      return;
+    }
+    
+    // Open preview page in outfit mode
+    const previewUrl = chrome.runtime.getURL('fitting-preview.html') + '?mode=outfit';
+    chrome.tabs.create({ url: previewUrl });
+  });
+
   // Initial load
+  loadSettings();
   if (document.querySelector('.tab-button.active').dataset.tab === 'history') {
     loadHistory();
   }
+  loadOutfit();
 });

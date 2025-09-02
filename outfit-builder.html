@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Outfit Builder</title>
+    <link rel="stylesheet" href="outfit-builder.css">
+</head>
+<body>
+    <div id="outfitBuilder" class="outfit-builder-panel">
+        <!-- Toggle Button -->
+        <button id="toggleButton" class="toggle-btn" title="코디 빌더 열기/닫기">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2"/>
+                <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2"/>
+                <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2"/>
+            </svg>
+        </button>
+
+        <!-- Main Panel -->
+        <div id="mainPanel" class="main-panel">
+            <div class="panel-header">
+                <h3>내 코디 만들기</h3>
+                <button id="closePanel" class="close-btn">×</button>
+            </div>
+
+            <div class="outfit-categories">
+                <!-- Top Category -->
+                <div class="category-section" data-category="top">
+                    <div class="category-header">
+                        <span class="category-title">👔 상의</span>
+                        <button class="clear-btn" data-category="top" title="상의 제거">×</button>
+                    </div>
+                    <div class="item-slot" data-category="top">
+                        <div class="empty-slot">
+                            <span class="empty-text">상의를 선택하세요</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Category -->
+                <div class="category-section" data-category="bottom">
+                    <div class="category-header">
+                        <span class="category-title">👖 하의</span>
+                        <button class="clear-btn" data-category="bottom" title="하의 제거">×</button>
+                    </div>
+                    <div class="item-slot" data-category="bottom">
+                        <div class="empty-slot">
+                            <span class="empty-text">하의를 선택하세요</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Shoes Category -->
+                <div class="category-section" data-category="shoes">
+                    <div class="category-header">
+                        <span class="category-title">👟 신발</span>
+                        <button class="clear-btn" data-category="shoes" title="신발 제거">×</button>
+                    </div>
+                    <div class="item-slot" data-category="shoes">
+                        <div class="empty-slot">
+                            <span class="empty-text">신발을 선택하세요</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Accessories Category -->
+                <div class="category-section" data-category="accessories">
+                    <div class="category-header">
+                        <span class="category-title">💍 액세서리</span>
+                        <button class="clear-btn" data-category="accessories" title="액세서리 제거">×</button>
+                    </div>
+                    <div class="item-slot accessories-slot" data-category="accessories">
+                        <div class="empty-slot">
+                            <span class="empty-text">액세서리를 선택하세요</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-actions">
+                <button id="clearAllBtn" class="action-btn secondary">전체 초기화</button>
+                <button id="tryOnBtn" class="action-btn primary" disabled>
+                    코디 완성하기
+                    <span class="item-count">(0/4)</span>
+                </button>
+            </div>
+
+            <div class="panel-footer">
+                <p class="help-text">옷 이미지를 우클릭하고 카테고리를 선택하세요</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
